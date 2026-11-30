@@ -265,7 +265,7 @@ kpp + prate
 ```
 
 ```{r icc}
-# Simple one-way ANOVA ICC on the binary outcome (descriptive, not a model)
+# Simple one-way ANOVA ICC on the binary outcome, used as a descriptive summary
 multi <- kits %>% group_by(patient_id) %>% filter(n() >= 2) %>% ungroup()
 a <- anova(lm(returned ~ factor(patient_id), data = multi))
 k0 <- with(multi %>% count(patient_id), (sum(n) - sum(n^2) / sum(n)) / (n_distinct(patient_id) - 1))

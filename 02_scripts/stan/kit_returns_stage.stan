@@ -3,39 +3,42 @@
 //
 // Three-window (discrete-time) hierarchical logistic model for FIT kit returns.
 //
-// Reminder schedule (post period, 2022+): a text every 2 weeks from day 14 to
-// day 90 after the kit was sent, stopping early if the kit is returned. Each kit
-// therefore passes through three windows:
-//   Window 1 (days 0-14):  returned by day 14?                 no reminders yet
-//   Window 2 (days 15-90): returned, given still out at day 14? reminders active
-//   Window 3 (day 91+):    returned, given still out at day 90? reminders stopped
+// Reminder schedule (post period, 2022+): a text every 2 weeks from day 14 to day 90 after the kit was sent,
+//   stopping early if the kit is returned.
+// Each kit's follow-up is therefore split into three windows:
+//   Window 1 (days 0-14):  p1 = P(returned by day 14)                           no reminders yet
+//   Window 2 (days 15-90): p2 = P(returned by day 90 | still out at day 14)     reminders active
+//   Window 3 (day 91+):    p3 = P(returned after day 90 | still out at day 90)  reminders stopped
 //
 //   P(kit returned) = p1 + (1 - p1) p2 + (1 - p1)(1 - p2) p3
 //
-// The reminder effect R_i enters window 2 of post-period kits. Window 3 gets a
-// separate post-period "carry-over" term C_i (late responses to the last texts,
-// or a changed pool of kits still out at day 90); like R_i, it has its own
-// unshrunk terms for patients who declined texts. Changes after 2022 that are not
-// reminders (beta_post) act on all windows and are identified mainly from
-// window 1. Identifying assumption: absent reminders, post-2022 changes would
-// have shifted returns in every window equally on the log-odds scale.
+// The reminder effect R_i is added to the window-2 logit of post-period kits.
+// Window 3 of post-period kits has a separate "carry-over" term C_i,
+//   for late responses to the last texts or a change in which kits are still out at day 90.
+// Like R_i, C_i has its own unshrunk terms for patients who declined texts.
+// beta_post covers changes after 2022 other than reminders and shifts the logits of all three windows.
+// It is identified mainly from window 1.
+// Identifying assumption: absent reminders,
+//   post-2022 changes would have shifted every window's log-odds by the same amount.
 //
-// Patients get correlated random intercepts: one for prompt returns (window 1)
-// and one for later returns (windows 2 and 3 share it).
+// Patients have two correlated random intercepts:
+//   one for prompt returns (window 1) and one shared by later returns (windows 2 and 3).
 //
-// Reminder-effect heterogeneity: sum-to-zero deviations by sex, race/ethnicity,
-// language, employment and relationship, all sharing one learned shrinkage
-// scale tau; linear moderation by age and family size; unshrunk terms for text
-// consent (non-consenting patients presumably got no texts -> placebo check).
+// Reminder-effect heterogeneity has three parts:
+//   - sum-to-zero deviations by sex, race/ethnicity, language, employment and relationship,
+//       all sharing one estimated shrinkage scale tau
+//   - linear moderation by age and family size
+//   - unshrunk terms for text consent, which serve as a placebo check
+//       because non-consenting patients presumably received no texts
 //
-// prior_only = 1 skips the likelihood, giving draws from the prior (for prior
-// predictive checks).
+// prior_only = 1 skips the likelihood, so the sampler draws from the prior for prior predictive checks.
 // =============================================================================
 
 functions {
-  // Linear predictors for every kit. Columns 1-3 = window 1-3 logits under the
-  // regime the kit actually had; column 4 = that kit's reminder effect R_i
-  // (window 2); column 5 = its carry-over effect C_i (window 3).
+  // Linear predictors for every kit:
+  //   columns 1-3 = window 1-3 logits under the regime the kit actually had
+  //   column 4    = the kit's reminder effect R_i (window 2)
+  //   column 5    = the kit's carry-over effect C_i (window 3)
   matrix linear_predictors(vector alpha, vector beta, real beta_post,
                            real beta_covid_late, real beta_remind, real beta_carry,
                            vector d_sex, vector d_race, vector d_lang,
@@ -211,7 +214,7 @@ model {
   beta_remind     ~ normal(0, 1);
   beta_carry      ~ normal(0, 1);
 
-  tau    ~ normal(0, 0.5);            // half-normal: most subgroup deviations small
+  tau    ~ normal(0, 0.5);            // half-normal: puts most prior mass on small subgroup deviations
   z_sex  ~ normal(0, s_sex);
   z_race ~ normal(0, s_race);
   z_lang ~ normal(0, s_lang);
@@ -253,9 +256,9 @@ generated quantities {
   real or_post   = exp(beta_post);
   real rho_u     = multiply_lower_tri_self_transpose(L_u)[1, 2];
 
-  // Reminder program effect on the probability scale (g-computation over post
-  // kits): each post-period kit's P(returned) with the reminder program vs.
-  // with it switched off (window-2 effect and window-3 carry-over removed)
+  // Reminder program effect on the probability scale (g-computation over post-period kits):
+  //   each post-period kit's P(returned) with the reminder program vs. without it
+  //   (window-2 effect and window-3 carry-over removed)
   real p_on_post  = 0;
   real p_off_post = 0;
   real rd_post    = 0;

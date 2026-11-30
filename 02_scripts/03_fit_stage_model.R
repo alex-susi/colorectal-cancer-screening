@@ -188,7 +188,7 @@ write_csv(sub, file.path(out_dir, "summary_subgroup_rd.csv"))
 
 
 # Observed counterparts of the predictive-check statistics
-# (kits with unknown return dates are left out of the conditional window shares)
+#   (kits with unknown return dates are left out of the conditional window shares)
 obs_stats <- function(o) c(
   ret = mean(o %in% c(1, 2, 3, 5)),
   w1  = mean(o == 1),
@@ -212,8 +212,8 @@ ppc <- fit$summary(variables = names(obs), "mean", ~ quantile(.x, probs = c(0.02
 write_csv(ppc, file.path(out_dir, "ppc_summary.csv"))
 
 
-# Patient random effects: u_j1 (window 1) and u_j2 (windows 2-3), rebuilt from
-# the non-centred draws: u_j = diag(sigma_u) * L_u * z_j
+# Patient random effects: u_j1 (window 1) and u_j2 (windows 2-3),
+#   rebuilt from the non-centred draws: u_j = diag(sigma_u) * L_u * z_j
 zd <- as_draws_matrix(fit$draws(c("sigma_u", "L_u", "z_u")))
 J  <- stan_data$J
 z1 <- zd[, paste0("z_u[1,", 1:J, "]")]

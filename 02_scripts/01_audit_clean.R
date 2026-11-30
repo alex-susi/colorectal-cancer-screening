@@ -9,10 +9,10 @@
 ##
 ## Run from the project root (the .Rproj directory).
 ##
-## Key structural fact (verified below): kit slots 1-8 hold the COMPLETE kit history
-## (2019-2023). The "2022/23" columns are a partial COPY of the post-2022 kits from
-## slots 1-8, not additional kits. Slots 1-8 are the source of truth; the 2022/23
-## block is used only to cross-check and to resolve date typos.
+## Key structural fact (verified below): kit slots 1-8 hold the COMPLETE kit history (2019-2023).
+## The "2022/23" columns are a partial copy of the post-2022 kits from slots 1-8 and contain no additional kits.
+## Slots 1-8 are the source of truth,
+##   and the 2022/23 block is used only to cross-check and to resolve date typos.
 
 suppressPackageStartupMessages({
   library(readxl)
@@ -125,7 +125,7 @@ kits <- kits %>%
          return_date       = if_else(return_date_fixed, fixed_return_date, return_date)) %>%
   select(-fixed_return_date, -reason)
 
-# Anything still unparseable or before dispense means a new problem the table does not cover
+# Any return date still unparseable or before dispense is a case `date_fixes` does not cover yet
 unhandled <- kits %>%
   filter((!is.na(return_date_raw) & is.na(return_date) & !return_date_fixed) |
            (!is.na(return_date) & return_date < dispense_date))
@@ -138,7 +138,8 @@ log_check("kits", "return dates unrecoverable (UNK / before dispense)", sum(is.n
 
 # -- 3b. Returned flag consistency --------------------------------------------
 # Patient 24647 slot 1: flagged N but has a return date (166 d later) and a result,
-# and the 2022/23 copy says Y. Treat as returned.
+#   and the 2022/23 copy says Y.
+# Treat as returned.
 n_N_with_return <- sum(kits$returned_raw == "N" & !is.na(kits$return_date_raw), na.rm = TRUE)
 log_check("kits", "Returned = N but return date present", n_N_with_return, "recoded to Y (2022/23 copy agrees)")
 
@@ -168,10 +169,11 @@ stopifnot(!any(kits$result == "UNMAPPED", na.rm = TRUE))
 kits <- kits %>% mutate(result = if_else(returned == 0L, NA_character_, result)) %>% select(-result_key)
 
 # -- 3d. Same-day duplicate kits ----------------------------------------------
-# Three patients have two records with the same dispense date where one is a
-# returned kit and the other is a blank "N" record: a double entry of one kit.
-# Two other patients have two RETURNED records on one dispense date (distinct
-# return dates/results): genuinely two kits, kept.
+# Three patients have two records with the same dispense date, where one is a returned kit
+#   and the other is a blank "N" record (a double entry of one kit).
+# Two other patients have two RETURNED records on one dispense date,
+#   with distinct return dates and results.
+# These are two separate kits, so both are kept.
 same_day <- kits %>%
   group_by(patient_id, dispense_date) %>%
   filter(n() > 1) %>%
@@ -202,7 +204,7 @@ kits <- kits %>%
          n_prior_returned    = lag(cumsum(returned), default = 0L),
          prior_return_rate   = if_else(n_prior_kits > 0, n_prior_returned / n_prior_kits, NA_real_),
          days_since_prev_kit = as.numeric(dispense_date - lag(dispense_date)),
-         # a non-returned kit followed by another within 30 days looks like a re-issue
+         # flag a non-returned kit followed by another kit within 30 days as a likely re-issue
          reissued_next_30d   = returned == 0L & !is.na(lead(dispense_date)) &
                                as.numeric(lead(dispense_date) - dispense_date) <= 30) %>%
   ungroup() %>%
@@ -266,8 +268,8 @@ patients <- raw %>%
                             levels = c("Y", "N", "Unknown"), labels = c("Yes", "No", "Unknown")),
 
     # Race/ethnicity re-derived with one consistent rule (Hispanic ethnicity takes precedence).
-    # The spreadsheet's 'Race/ethnicity adjusted' applied this inconsistently (e.g. Mexican + White
-    # was coded White for 6 patients and Hispanic for 59).
+    # The spreadsheet's 'Race/ethnicity adjusted' column applied this inconsistently
+    #   (e.g. Mexican + White was coded White for 6 patients and Hispanic for 59).
     ethnicity_raw  = ethnicity,
     race_raw       = `multiple races`,
     race_eth       = case_when(
@@ -280,8 +282,8 @@ patients <- raw %>%
     race_eth       = factor(race_eth, levels = c("Hispanic/Latino", "White", "Black", "Asian", "Other", "Unknown")),
     race_eth_sheet = `Race/ethnicity adjusted`,
 
-    # Preferred language. ENG/SPN/POL received reminders in that language;
-    # OTH did not have a language-concordant option.
+    # Preferred language. ENG/SPN/POL patients received reminders in that language.
+    # OTH patients had no language-concordant option.
     language       = case_when(Lang %in% c("ENG", "SPN", "POL") ~ Lang,
                                Lang %in% c("OTH", "SPN/OTH")    ~ "OTH",
                                TRUE                             ~ "Unknown"),

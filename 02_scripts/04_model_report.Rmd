@@ -61,8 +61,8 @@ theme_crc <- function() {
 theme_set(theme_crc())
 
 # Faceted interval plots: labels such as "Other"/"Unknown" repeat across panels,
-# so rows are keyed "panel|label" (keeps the intended order) and the key prefix
-# is stripped for display.
+#   so rows are keyed "panel|label" (keeps the intended order),
+#   and the key prefix is stripped for display.
 row_key   <- function(panel, label) factor(paste(panel, label, sep = "|"),
                                            levels = rev(unique(paste(panel, label, sep = "|"))))
 strip_key <- function(x) sub("^.*\\|", "", x)
@@ -216,9 +216,9 @@ n_pre_only  <- length(setdiff(pre_ids, post_ids))
   .toc-col-hidden { display: none !important; }
   .toc-content.toc-full { width: 100% !important; padding-left: 40px; }
 
-  /* TOC entries: number and heading side by side, so a heading that wraps to a
-     second line stays aligned with its first word. Indentation moves from
-     text-indent (first line only) to padding (every line). */
+  /* TOC entries: number and heading side by side,
+       so a heading that wraps to a second line stays aligned with its first word.
+     Indentation moves from text-indent (first line only) to padding (every line). */
   #TOC .tocify-item { display: flex; align-items: baseline; text-indent: 0; }
   #TOC .tocify-item .header-section-number { flex: 0 0 auto; margin-right: 0.35em; }
   #TOC .tocify-header > .tocify-item { padding-left: 25px; }
@@ -331,7 +331,7 @@ ggplot() +
                arrow = arrow(length = unit(2, "mm"), type = "closed"), colour = col_ink2, linewidth = 0.4) +
   geom_label(data = nodes, aes(x, y, label = label, fill = fill), size = 2.8, label.size = 0.3,
              label.padding = unit(4, "pt"), colour = col_ink, lineheight = 1.05) +
-  # window labels sit between each pair of outgoing arrows
+  # window labels are placed between each pair of outgoing arrows
   annotate("text", x = 1.45, y = 1.6, label = "Window 1\n(days 0–14)", size = 2.7, colour = col_main, fontface = "bold") +
   annotate("text", x = 4.4, y = 0.6, label = "Window 2\n(days 15–90)", size = 2.7, colour = col_main, fontface = "bold") +
   annotate("text", x = 7.4, y = -0.5, label = "Window 3\n(day 91+)", size = 2.7, colour = col_main, fontface = "bold") +

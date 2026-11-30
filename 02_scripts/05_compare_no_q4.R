@@ -21,8 +21,8 @@ options(cmdstanr_no_ver_check = TRUE)
 models <- c(`With Q4 (main)` = "03_output/models/stage_model",
             `Without Q4`     = "03_output/models/sens_no_q4")
 
-# Quantities compared, built from each model's own draws. Covariate effects are
-# looked up by column name, because removing q4 shifts the beta[] indices.
+# Quantities compared, built from each model's own draws.
+# Covariate effects are looked up by column name, because removing q4 shifts the beta[] indices.
 quantities <- function(dir) {
   labs  <- read_rds(file.path(dir, "design_labels.rds"))
   csvs  <- list.files(dir, pattern = "^stage_model-\\d+\\.csv$", full.names = TRUE)
