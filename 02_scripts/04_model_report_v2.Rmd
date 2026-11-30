@@ -289,7 +289,7 @@ How much of that rise came from the text reminders, and how much would have happ
     * Without them (same kits, same patients), the model estimates `r med(draws$p_off_post, 100)`%.
     * The gain is `r ci(rd, 100, suffix = " points")`. `r pstat("Any Benefit", rd > 0)` and `r pstat("Return Rate Impact > 5%", rd > 0.05)`.
     * At the clinic's 2022–2023 volume of about `r big(round(kits_per_year))` kits a year, that is `r extra_kits("about %d more completed screening tests each year, 95%% CrI [%d, %d]")`.
-* **The gain only shows up once reminders start.**
+* **The increase appears only after day 14, when reminders are first sent.**
     * Returned by day 14, before any text: `r obs_pct("rep_w1_pre")` before 2022 and `r obs_pct("rep_w1_post")` after.
     * Returned in days 15–90, of kits still out at day 14: `r obs_pct("rep_w2_pre")` → `r obs_pct("rep_w2_post")`.
     * Returned after day 90, of kits still out at day 90: `r obs_pct("rep_w3_pre")` → `r obs_pct("rep_w3_post")`.
@@ -388,7 +388,7 @@ ggplot() +
   labs(caption = sprintf("%d returned kits have no recorded return date. The model uses them without assigning a window.", cnt("unknown")))
 ```
 
-**Why the windows help.** Reminders could only act in window 2, while most other changes (staffing, kit type, patient mix) would affect every window. Comparing the post-2022 change in window 2 with the change in window 1 separates the reminder effect from everything else that changed in 2022. The first 14 days work like a control group built into the timeline.
+**Why the windows help.** Reminders could only act in window 2, while most other changes (staffing, kit type, patient mix) would affect every window. Comparing the post-2022 change in window 2 with the change in window 1 separates the reminder effect from everything else that changed in 2022. Window 1 is the comparison window. No kit could have received a text there in either period, so its change after 2022 estimates the non-reminder change.
 
 **Key assumption.** Without reminders, the post-2022 changes would have shifted returns in each window by the same amount on the odds scale. The pre-period placebo test listed in [Limitations and Next Steps](#limitations-and-next-steps) is designed to check this.
 
@@ -398,12 +398,12 @@ Each row is one piece of the model and the reason it is there.
 
 | Component | What it does | Why |
 |---|---|---|
-| **Three windows per kit** | Separate return probabilities for days 0–14, days 15–90 and after day 90 | Targets the reminder effect where reminders could act (reviewer point 4) |
+| **Three windows per kit** | Separate return probabilities for days 0–14, days 15–90 and after day 90 | Estimates the reminder effect only in days 15–90, when texts were sent (reviewer point 4) |
 | **Patient random effects** | Each patient has their own tendency to return promptly (window 1) and later (windows 2–3); the two are allowed to correlate | Accounts for repeated kits from the same patient (reviewer point 1) |
 | **Time adjustment** | Post-2022 indicator, linear calendar trend, COVID period, Oct–Dec season | Keeps secular trends, COVID recovery and seasonality from being credited to reminders |
 | **Patient characteristics** | Age at each kit, sex, household size, relationship, employment, race/ethnicity, language, text consent, first vs. repeat kit | Adjusts for differences between the pre and post cohorts (reviewer point 2) |
 | **Subgroup reminder effects** | The reminder effect may differ by sex, race/ethnicity, language, employment, relationship, age and household size | Directly tests whether reminders worked better for some groups (reviewer point 5) |
-| **Partial pooling** | Subgroup differences share one learned "shrinkage" scale; small groups are pulled toward the overall effect | Prevents small groups from producing extreme, unreliable estimates |
+| **Partial pooling** | Subgroup differences share one learned "shrinkage" scale; estimates for small groups are shrunk toward the overall effect | Prevents small groups from producing extreme, unreliable estimates |
 | **Text-consent check** | Patients who declined texts get their own, unpooled terms for days 15–90 and after day 90 | They should show no effect; a built-in placebo |
 | **After-reminder window** | A separate post-period term for returns after day 90 | Captures late responses to the final texts without counting them as active reminder time |
 | **Effects in percentage points** | Each post-period kit's return probability is predicted with the reminder program on and off, then averaged | Puts the main result on the scale clinicians use; odds ratios are reported alongside |
@@ -440,7 +440,7 @@ $$
 *Timing*
 
 * $\text{post}_i$: 1 if kit $i$ was dispensed on or after January 1, 2022 (reminder era), otherwise 0.
-* $\beta_{\text{post}}$: change in all windows after 2022 from causes other than the reminders. Window 1, where no reminder could act, pins it down.
+* $\beta_{\text{post}}$: change in all windows after 2022 from causes other than the reminders. It is identified mainly from window 1, prior to any reminder text message being sent.
 * $\text{covid}_i$, $\beta_{\text{covid,late}}$: indicator for kits dispensed March 2020–June 2021, and an extra COVID effect on later returns (windows 2–3), for example from mail delays. The main COVID effect is in $\boldsymbol\beta$.
 
 *Reminder effect*
@@ -449,14 +449,14 @@ $$
 * $\beta_{\text{remind}}$: the **average reminder effect** for patients who consented to texts, averaged across subgroups.
 * $\delta^{\text{sex}}_{s[i]}, \delta^{\text{race}}_{r[i]}, \delta^{\text{lang}}_{l[i]}, \delta^{\text{emp}}_{e[i]}, \delta^{\text{rel}}_{m[i]}$: how much the reminder effect for the patient's sex, race/ethnicity, language, employment and relationship group differs from the average. $s[i]$ means "the sex group of kit $i$'s patient", and similarly for the others. Each set sums to zero.
 * $\gamma_{\text{age}}, \gamma_{\text{fam}}$: change in the reminder effect per decade of age and per additional household member.
-* $\mathbf{c}_i$, $\boldsymbol\gamma_{\text{con}}$: indicators for "declined texts" and "consent unknown", and how much the reminder effect differs for those patients. I estimate these freely, with no pull toward the average, so the placebo check can show a gap if one exists.
+* $\mathbf{c}_i$, $\boldsymbol\gamma_{\text{con}}$: indicators for "declined texts" and "consent unknown", and how much the reminder effect differs for those patients. I gave these terms their own Normal(0, 1) priors with no partial pooling, so the placebo check can show a gap if one exists.
 * $C_i$: the post-period change for kit $i$ in window 3, after texts stopped at day 90 (the "carry-over"). Like $R_i$, it is multiplied by $\text{post}_i$.
 * $\beta_{\text{carry}}$: the carry-over for patients who consented to texts.
-* $\boldsymbol\gamma_{\text{carry,con}}$: how much the carry-over differs for patients who declined texts or whose consent is unknown. Without this term, decliners inherit the consenters' carry-over (see [Text-Consent Placebo Check](#text-consent-placebo-check)).
+* $\boldsymbol\gamma_{\text{carry,con}}$: how much the carry-over differs for patients who declined texts or whose consent is unknown. Without this term, decliners are assigned the consenters' carry-over value (see [Text-Consent Placebo Check](#text-consent-placebo-check)).
 
 *Partial pooling*
 
-* $\tau$: the shared spread of all subgroup deviations $\delta$, learned from the data. A small $\tau$ means subgroups respond similarly and their estimates are pulled toward the average.
+* $\tau$: the shared spread of all subgroup deviations $\delta$, learned from the data. A small $\tau$ means subgroups respond similarly and their estimates are shrunk toward the average.
 
 *Patients*
 
@@ -468,15 +468,15 @@ $$
 **Why the sum-to-zero constraint?**
 
 * $\beta_{\text{remind}}$ and the subgroup deviations are added together.
-* Without a constraint, adding any amount to $\beta_{\text{remind}}$ and subtracting it from every $\delta^{\text{sex}}$ gives exactly the same predictions. Neither number is pinned down, and $\beta_{\text{remind}}$ stops meaning "the average effect". The original model had this problem.
+* Without a constraint, adding any amount to $\beta_{\text{remind}}$ and subtracting it from every $\delta^{\text{sex}}$ gives exactly the same predictions. Neither number is identified, and $\beta_{\text{remind}}$ stops meaning "the average effect". The original model had this problem.
 * Forcing each set of deviations to sum to 0 fixes $\beta_{\text{remind}}$ at the average across groups, and makes each $\delta$ a deviation from that average.
 
 ## Priors
 
-How much did the priors say before the model saw any data? Very little, by design.
+How much do the priors constrain the estimates? Very little, by design.
 
 * The priors are weakly informative on the log-odds scale.
-* They rule out implausible values (e.g. a single covariate multiplying the odds of return by 1,000) and leave everything else to the data.
+* They rule out implausible values (e.g. a single covariate multiplying the odds of return by 1,000) and are wide enough that the data determine the estimates within the plausible range.
 * The [Prior Predictive Check](#prior-predictive-check) shows what they imply in practice.
 
 | Parameter | Prior | Meaning |
@@ -569,12 +569,12 @@ ggplot(pl, aes(x = pp(value), y = label)) +
   labs(title = "Reminder Effect by Text Consent", x = "Change in return rate (percentage points)", y = NULL)
 ```
 
-Patients who declined texts should not have received reminders, so their true reminder effect should be 0. The model leaves this for the data to show. Their post-period kits pass through windows 2 and 3 like every other kit:
+Patients who declined texts should not have received reminders, so their true reminder effect should be 0. The model estimates it from the data, with no constraint at 0. Their post-period kits pass through windows 2 and 3 like every other kit:
 
 * In days 15–90, their effect is $R_i = \beta_{\text{remind}} + (\text{subgroup terms}) + \gamma_{\text{con,No}}$.
 * After day 90, it is $C_i = \beta_{\text{carry}} + \gamma_{\text{carry,con,No}}$.
 
-The 2 consent terms are estimated freely, with no pull toward the other groups. If the decliners' returns had risen as much as the consenters', both terms would sit near 0. On the log-odds scale:
+The 2 consent terms have no partial pooling with the other groups. If the decliners' returns had risen as much as the consenters', both terms would be close to 0. On the log-odds scale:
 
 * **Days 15–90:** the decliners' effect is $\beta_{\text{remind}} + \gamma_{\text{con,No}}$ = `r ci(draws$beta_remind + draws[["gamma_con[1]"]], digits = 2)`, versus $\beta_{\text{remind}}$ = `r ci(draws$beta_remind, digits = 2)` for consenters.
 * **After day 90:** the decliners' carry-over is $\beta_{\text{carry}} + \gamma_{\text{carry,con,No}}$ = `r ci(draws$beta_carry + draws[["gamma_carry_con[1]"]], digits = 2)`, versus $\beta_{\text{carry}}$ = `r ci(draws$beta_carry, digits = 2)` for consenters.
@@ -585,9 +585,9 @@ On the percentage-point scale:
 * Consented: `r ci(rd_g("text_consent", "Yes"), 100, suffix = " points")`
 * Probability that consenters gained more: `r prob(rd_g("text_consent", "Yes") > rd_g("text_consent", "No"))`
 
-The decliner group is small (`r sum(kits$post == 1 & kits$text_consent == "No")` post-period kits, few of them still out at day 90), so the intervals are wide. Still, the gap points the way the reminders predict, which is a good sign.
+The decliner group is small (`r sum(kits$post == 1 & kits$text_consent == "No")` post-period kits, few of them still out at day 90), so the intervals are wide. Still, the difference is in the direction expected if the texts caused the gain, which is a good sign.
 
-**Why decliners have their own after-day-90 term.** My first three-window version applied the after-day-90 change to every post-period kit, decliners included. That made decliners appear to gain 3.1 points from texts they never received. Giving them their own term let the data speak for that group, and their estimated gain dropped to the value above.
+**Why decliners have their own after-day-90 term.** My first three-window version applied the after-day-90 change to every post-period kit, decliners included. That made decliners appear to gain 3.1 points from texts they never received. Giving them their own term means their after-day-90 change is estimated from their own kits, and their estimated gain dropped to the value above.
 
 > **Author note:** confirm with the clinic that patients who declined texts received no reminders by any other route.
 
@@ -627,11 +627,11 @@ ggplot(sg, aes(x = pp(value), y = row)) +
 
 * **Sex.** Women gained `r ci(rd_g("sex", "Female"), 100, suffix = " points")`; men gained `r ci(rd_g("sex", "Male"), 100, suffix = " points")`. The probability that women benefited more is `r prob(sex_gap > 0)`.
 * **Age.** On the log-odds scale, the reminder effect changes per decade of age by $\gamma_{\text{age}}$ = `r ci(draws$gamma_age, digits = 2)`. The probability that it grows with age is `r prob(draws$gamma_age > 0)`.
-* **Race/ethnicity, language, employment and relationship.** The differences are small, and every interval overlaps the overall effect. The model pulls these groups toward the overall estimate unless the data show a clear difference, and here they do not.
+* **Race/ethnicity, language, employment and relationship.** The differences are small, and every interval overlaps the overall effect. Partial pooling shrinks these groups toward the overall estimate unless the data show a clear difference, and here they do not.
 * **Reading percentage points across groups.** The same relative effect produces a larger percentage-point gain when a group's starting return rate is lower.
     * Polish-speaking patients gained `r med(rd_g("language", "Polish"), 100)` points and Spanish-speaking patients `r med(rd_g("language", "Spanish"), 100)`. Most of that gap comes from the Polish group's lower baseline; its log-odds deviation is close to 0 (see appendix).
     * Patients whose language had no matching text version ("Other") still gained `r med(rd_g("language", "Other"), 100)` points.
-    * As such, the data do not show that language-matched messages drove the effect.
+    * As such, the data do not show that the gain depended on texts being in the patient's language.
 
 ## Other Predictors of Return
 
@@ -661,7 +661,7 @@ These odds ratios describe who returns kits, with or without reminders. Each one
 * **Timing.**
     * Kits dispensed in October–December were less likely to be returned (OR = `r ci(exp(xb("q4")), digits = 2)`).
     * So were kits dispensed during the COVID period (OR = `r ci(exp(xb("covid")), digits = 2)`).
-    * Plausible reasons for the Oct–Dec dip include holidays and travel, winter mail delays, and year-end outreach pushes that reach less-engaged patients. These data cannot tell them apart. The [Seasonal Term](#seasonal-term) check covers why I included it.
+    * Plausible reasons for the Oct–Dec dip include holidays and travel, winter mail delays, and year-end outreach campaigns that reach less-engaged patients. These data cannot tell them apart. The [Seasonal Term](#seasonal-term) check covers why I included it.
 * **Age.** Older patients were more likely to return kits (OR per decade = `r ci(exp(xb("age_c10")), digits = 2)`).
 * **Relationship.** Partnered patients were more likely to return kits (OR = `r ci(exp(xb("relationshipPartnered")), digits = 2)`).
 * **Sex.** Sex had no clear link to the baseline return rate (OR for men = `r ci(exp(xb("sexMale")), digits = 2)`). Differences by sex in the *response to reminders* are in [Reminder Effects by Subgroup](#reminder-effects-by-subgroup).
@@ -691,7 +691,7 @@ sel["F"] <- pick(s_no, -abs(s_no$prompt - median(s_no$prompt)))
 why <- c(A = "Strongly positive: returned every kit, mostly within 14 days.",
          B = "Strongly negative: returned few or none of several kits.",
          C = "Near neutral, with plenty of data: a typical patient, estimated precisely.",
-         D = "Needs a nudge: slow to return early, but reliably returns later.",
+         D = "Late returner: few kits back by day 14, but most kits returned later.",
          E = "One kit, returned by day 14: little information, so the estimate stays near zero (shrinkage).",
          F = "One kit, never returned: also shrunk toward zero, with a wide interval.")
 
@@ -766,7 +766,7 @@ ggplot(all_re, aes(x = rank, y = q50)) +
        x = "Patients, ranked by posterior median", y = "Patient effect (log-odds)")
 ```
 
-Most intervals are wide and overlap 0, because most patients contributed only 1 or 2 kits. The model pulls those patients toward the average (shrinkage) and only moves a patient far from 0 when they have a consistent record across several kits, which is a good sign.
+Most intervals are wide and overlap 0, because most patients contributed only 1 or 2 kits. Their estimates are shrunk toward 0, and only patients with a consistent record across several kits have estimates far from 0, which is a good sign.
 
 **Selected patients**
 
@@ -792,7 +792,7 @@ cat(paste0("* **", sel_tbl$id, "** (", sel_tbl$record, "). ", why[sel_tbl$id], "
 * The demographics are fixed effects ($\boldsymbol\beta$), and the patient effects are centred at 0 *given* those demographics. The patient effects only capture what is left over after age, sex, language and the other characteristics.
 * The model does assume this leftover is unrelated to the demographics. If an unmeasured trait such as health literacy differs between language groups, part of it will show up in the language coefficients.
 * As such, I read the demographic odds ratios as adjusted associations, and would not treat them as causal effects.
-* The reminder effect is protected from this. It is estimated from how returns changed within each window after 2022, which does not depend on comparing demographic groups.
+* This does not bias the reminder effect. It is estimated from how returns changed within each window after 2022, which does not depend on comparing demographic groups.
 
 # Model Checking
 
@@ -830,7 +830,7 @@ if (has_sens) {
     "* Reminder effect (points): %s with the term; %s without it.\n",
     "* Patients who declined texts (points): %s with the term; %s without it.\n",
     "* Women minus men (points): %s with the term; %s without it.\n\n",
-    "**The time terms do shift.** Without the Oct–Dec term, the low Q4 quarters (mainly late 2023) are absorbed elsewhere:\n\n",
+    "**The time terms do shift.** Without the Oct–Dec term, the low Q4 return rates (mainly late 2023) are fitted by the calendar trend and post-2022 terms:\n\n",
     "* The calendar trend turns more negative: OR per year = %s without the term; %s with it.\n",
     "* The post-2022 step partly offsets it: OR = %s without the term; %s with it.\n\n",
     "As such, I kept the Oct–Dec term. Dropping it leaves the reminder conclusions unchanged and distorts the time terms. ",
@@ -912,15 +912,15 @@ ggplot(pc, aes(x = pp(value), y = source, fill = source, colour = source)) +
        x = "Percent (reminder effect: percentage points)", y = NULL)
 ```
 
-What did the model believe before seeing any data?
+What do the priors imply about the data before the model is fit?
 
-I ran the same model with the data switched off, so its predictions come from the priors alone. A good prior allows every plausible result, including the one actually observed, and leans toward no particular answer.
+I ran the same model with the data switched off, so its predictions come from the priors alone. A good prior puts meaningful probability on every plausible result, including the observed one, without concentrating on any one value.
 
 * **Return rates.**
     * Before seeing data, the model considers post-period return rates from `r sprintf("%.0f%%", 100 * quantile(prior_draws$rep_ret_post, 0.025))` to `r sprintf("%.0f%%", 100 * quantile(prior_draws$rep_ret_post, 0.975))` plausible (95% range). The observed `r obs_pct("rep_ret_post")` falls inside.
-    * The prior leans toward high overall return rates (median `r sprintf("%.0f%%", 100 * median(prior_draws$rep_ret_post))`), because each kit gets 3 windows in which to be returned. The return rate for any single window (e.g. by day 14) is centred near 50%.
-    * The data quickly override this lean.
-* **All-or-none patients.** The priors already expect many multi-kit patients to return every kit or none, because they allow large patient differences ($\sigma_u$ up to about 4). The observed share sits inside this range, so the prior and the data agree.
+    * The prior predictive distribution is skewed toward high overall return rates (median `r sprintf("%.0f%%", 100 * median(prior_draws$rep_ret_post))`), because each kit gets 3 windows in which to be returned. The return rate for any single window (e.g. by day 14) is centred near 50%.
+    * The posterior is concentrated near the observed rate, so this skew has little influence on the estimates.
+* **All-or-none patients.** The priors already expect many multi-kit patients to return every kit or none, because they allow large patient differences ($\sigma_u$ up to about 4). The observed share sits inside this range, so the prior is consistent with the data.
 * **Reminder effect.**
     * Before seeing data, the reminder effect is centred on 0, with a 95% range of `r sprintf("%.0f", 100 * quantile(prior_rd, 0.025))` to `r sprintf("%+.0f", 100 * quantile(prior_rd, 0.975))` points. The prior allows reminders to help, harm or do nothing.
     * After fitting, the effect is concentrated at `r med(rd, 100)` points, so the conclusion comes from the data.
@@ -949,7 +949,7 @@ ggplot() +
 ```
 
 * For the reminder effect and the post-2022 change, the posteriors are far narrower than the priors, so these results come from the data.
-* The subgroup spread τ is informed by the data but stays close to 0, which is why subgroup estimates are pulled toward the overall effect.
+* The subgroup spread τ is informed by the data but stays close to 0, which is why subgroup estimates are shrunk toward the overall effect.
 
 # Limitations and Next Steps
 
@@ -959,7 +959,7 @@ ggplot() +
 * **Cohort definition.** Patients were identified through FIT orders between November 2021 and November 2023. As such, pre-period kits only come from patients who were still with the clinic in the reminder era.
 * **Exposure.** Individual text delivery was not recorded. I assumed that consenting patients with a post-period kit still out at day 14 received reminders until they returned it or day 90.
 * **Small subgroups.** Several race/ethnicity and language groups have fewer than 50 patients, so their estimates are uncertain.
-* **Shared later-return effect.** Windows 2 and 3 share one patient effect, because few kits reach window 3. This assumes a patient's tendency to return during days 15–90 carries over to after day 90.
+* **Shared later-return effect.** Windows 2 and 3 share one patient effect, because few kits reach window 3. This assumes a patient's tendency to return is the same during days 15–90 and after day 90.
 
 **Pending analyses** *(update this list as analyses are completed)*
 
@@ -978,7 +978,7 @@ ggplot() +
 - [ ] Cohort-composition term (each patient's share of post-period kits), so the post-2022 change is estimated within patients
 - [ ] Window-specific covariate effects (e.g. employment may affect prompt returns more than later ones)
 
-**Overall**, I am satisfied with this model. It answers each reviewer concern directly, its diagnostics and predictive checks pass, and the placebo check points the right way. If given more time, I would want to first run the pre-period placebo test, since the main estimate leans on its assumption, and then split the reminder effect by window to see how much of the gain comes after the texts stop.
+**Overall**, I am satisfied with this model. It answers each reviewer concern directly, its diagnostics and predictive checks pass, and the placebo check shows the expected gap between consenters and decliners. If given more time, I would want to first run the pre-period placebo test, since the main estimate depends on its assumption, and then split the reminder effect by window to see how much of the gain comes after the texts stop.
 
 # Appendix
 

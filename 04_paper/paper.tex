@@ -1,0 +1,505 @@
+% =============================================================================
+% Text Message Reminders and FIT Kit Returns
+% Two-column layout modeled on the CVPR/arXiv template; set in LM Roman 10.
+% Compile with LuaLaTeX:  latexmk -lualatex paper.tex
+% =============================================================================
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% ---- Page layout (CVPR proportions) -----------------------------------------
+\usepackage[letterpaper,
+            textwidth=6.875in, textheight=8.875in,
+            top=1in, columnsep=0.3125in, headsep=0pt, footskip=0.4in]{geometry}
+
+% ---- Fonts: LM Roman 10 throughout -----------------------------------------
+\usepackage{amsmath,amssymb}
+\usepackage{fontspec}
+\setmainfont{lmroman10}[
+  Extension      = .otf,
+  UprightFont    = *-regular,
+  BoldFont       = *-bold,
+  ItalicFont     = *-italic,
+  BoldItalicFont = *-bolditalic]
+\setmonofont{lmmono10}[Extension = .otf, UprightFont = *-regular]
+\usepackage{unicode-math}
+\setmathfont{latinmodern-math.otf}  % Latin Modern Math, the match for LM Roman 10
+
+% ---- Packages ---------------------------------------------------------------
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[font=small,labelsep=period,skip=6pt]{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\definecolor{linkblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,
+            citecolor=linkblue,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
+
+\graphicspath{{../03_output/figures/model_report_v2/}{../03_output/figures/}}
+
+% Back-references print the citing page numbers at the end of each entry.
+\renewcommand*{\backrefalt}[4]{\ifcase #1 \or #2\else #2\fi}
+\renewcommand*{\backrefsep}{, }
+\renewcommand*{\backreftwosep}{, }
+\renewcommand*{\backreflastsep}{, }
+
+% ---- Section styles (CVPR-like) ---------------------------------------------
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt plus 2pt minus 2pt}{6pt plus 1pt}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{8pt plus 2pt minus 2pt}{4pt plus 1pt}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\paragraph}{0pt}{4pt plus 1pt}{0.6em}
+
+\makeatletter
+\setlength{\@fptop}{0pt}  % float-only pages start at the top
+\makeatother
+
+\setlength{\parindent}{1em}
+\setlength{\parskip}{0pt}
+\setlist{nosep,leftmargin=1.2em}
+\pagestyle{plain}
+
+% ---- Notation helpers -------------------------------------------------------
+\newcommand{\cri}[2]{95\% CrI [#1, #2]}
+\newcommand{\Prob}[1]{P(#1)}
+\newcommand{\ms}{$-$}
+\newcommand{\post}{\text{post}}
+\newcommand{\logit}{\operatorname{logit}}
+\newcommand{\etal}{\textit{et al.}}
+
+% =============================================================================
+\begin{document}
+
+\twocolumn[{%
+\begin{center}
+  {\Large\bfseries Text Message Reminders and FIT Kit Returns\\[2pt]
+   at an Urban Free Clinic: A Bayesian Three-Window Analysis\par}
+  \vspace{16pt}
+  {\large
+  Alexander Susi$^{1}$ \quad Anisa Ciaciura$^{1}$ \quad Justin Chen$^{1}$ \quad Maryam Salik$^{1}$\\[3pt]
+  Matthew Silas$^{1}$ \quad Chloe Ortega$^{1}$ \quad Julia Kavanagh$^{1}$ \quad Janna Shim$^{1}$\\[3pt]
+  Rachel Kho$^{1}$ \quad Ann Impens$^{1}$ \quad Emily Hendel$^{2}$\par}
+  \vspace{8pt}
+  {\normalsize
+  $^{1}$Chicago College of Osteopathic Medicine, Midwestern University, Downers Grove, IL\\
+  $^{2}$CommunityHealth, Chicago, IL\par}
+  \vspace{22pt}
+\end{center}
+}]
+
+% ---- Abstract ---------------------------------------------------------------
+\begin{center}
+  {\large\bfseries Abstract}
+\end{center}
+\vspace{-4pt}
+{\itshape
+\noindent In January 2022, CommunityHealth, a volunteer-based free clinic in Chicago, began texting patients whose fecal immunochemical test (FIT) kits were still out 14 days after dispense, with a text every 2 weeks until the kit came back or day 90. Over the same stretch, the share of kits returned rose from 77.6\% (2019--2021) to 83.7\% (2022--2023), but COVID recovery, staffing changes and a shifting patient mix could explain part of that rise. We estimate how much of it came from the reminders using 4,302 kits dispensed to 2,092 patients. Each kit is followed through 3 windows (days 0--14, days 15--90 and after day 90), and a Bayesian hierarchical logistic model compares the post-2022 change in the window where texts were sent with the change in the first 14 days, before any text could arrive. The model adjusts for calendar trend, COVID, season and patient characteristics, and gives each patient correlated random effects for prompt and later returns. Reminders raised the 2022--2023 return rate from an estimated 76.5\% to 83.7\%, a gain of 7.2 percentage points, \cri{4.5}{10.1}, or about 93 more completed screening tests a year at the clinic's volume. Patients who declined texts gained 0.7 points, \cri{\ms5.0}{6.4}, against 7.6 points for patients who consented. Gains were similar across race/ethnicity, language and employment groups, with modestly larger gains for women and older patients.
+\par}
+
+% =============================================================================
+\section{Introduction}
+
+Colorectal cancer (CRC) is the second leading cause of cancer death in the United States \cite{siegel2025}. Screening adults aged 45 to 75 reduces both incidence and mortality, and the US Preventive Services Task Force lists the annual fecal immunochemical test (FIT) among its recommended options \cite{uspstf2021,wolf2018}. FIT is cheap, done at home and needs no bowel preparation, which makes it a common choice for screening programs in safety-net clinics \cite{robertson2017,lee2014}. Its main limitation is completion. A kit only screens a patient if it is returned, and an unreturned kit produces no result \cite{cusumano2020}.
+
+CommunityHealth is a volunteer-based free clinic in Chicago that serves low-income, uninsured adults, most of whom are Hispanic/Latino and prefer to receive care in Spanish or Polish. In January 2022, the clinic added an automated text reminder to its FIT program. Patients who consented to texts and whose kit was still out 14 days after dispense received a message in their preferred language (English, Spanish or Polish) every 2 weeks until the kit came back or day 90. Over the same stretch, the share of kits returned rose from 77.6\% in 2019--2021 to 83.7\% in 2022--2023.
+
+Some of that rise would likely have happened anyway. Screening volumes across the country were still recovering from the COVID-19 pandemic \cite{chen2021}, the clinic's staffing and outreach changed, and the 2022--2023 cohort was younger and had a larger share of first-time kits. A simple before-and-after comparison credits all of these changes to the reminders. The program also had no randomized control arm, so the comparison has to come from the timing of the texts and from patients who declined them.
+
+This paper answers 3 questions:
+\begin{enumerate}
+  \item How much of the rise in returns came from the text reminders?
+  \item Did patients who declined texts improve too?
+  \item Did reminders work better for some patients than others?
+\end{enumerate}
+
+Our key insight is that the reminder schedule itself provides a control. No kit received a text in its first 14 days, before or after 2022. Any post-2022 change in day-14 returns must come from something other than the reminders, while the change in days 15--90, when texts went out, contains the reminder effect on top of it. We build this into a Bayesian hierarchical model that follows each kit through 3 windows, adjusts for time trends and patient characteristics, and accounts for patients who return all of their kits or none.
+
+Our contributions are (i) a three-window design that uses the reminder schedule to compare return rates before and after the first text within each kit's follow-up, (ii) a text-consent placebo check, since patients who declined texts should show no reminder effect, and (iii) estimates in percentage points and completed screenings per year, the scale on which the clinic makes decisions. Reminders raised the 2022--2023 return rate by 7.2 points, \cri{4.5}{10.1}, about 93 more completed screening tests a year.
+
+% =============================================================================
+\section{Related Work}
+
+\paragraph{FIT outreach.} Mailed or dispensed FIT programs reliably raise screening completion in underserved populations. Gupta \etal{} found that mailed FIT outreach to uninsured patients in a Dallas safety-net system raised screening from 12.1% under usual care to 40.7% \cite{gupta2013}, and the STOP CRC trial brought mailed FIT outreach into federally qualified health centers \cite{coronado2018}. Meta-analyses put the absolute gain from mailed outreach at about 22 to 28 percentage points \cite{jager2019,dougherty2018}. Our setting begins after this step: every patient in our data already received a kit, and the question is how many kits come back.
+
+\paragraph{Text message reminders.} Evidence on reminders after a kit has been sent is more mixed. In a Chicago community health center network, Baker \etal{} paired automated calls and texts with patient navigation and raised annual FIT adherence from 37.3\% to 82.2\% \cite{baker2014}. Muller \etal{} found that text reminders increased screening among Alaska Native and American Indian adults, with the gain concentrated in women \cite{muller2017}. In the English national program, the TRICCS trial found no overall effect of a single text reminder among adults aged 60 to 74, though first-time invitees responded \cite{hirst2017}. Huf \etal{} found large gains when texts were combined with opt-out mailed kits in a Philadelphia community health center \cite{huf2021}. Most of these studies are randomized trials in insured or partly insured populations; ours is a routine program in a free clinic, evaluated after the fact.
+
+\paragraph{Separating a program effect from secular change.} Without a control group, program evaluations typically rely on interrupted time series or difference-in-differences designs \cite{bernal2017,wing2018}. Both need a comparison group or outcome that the program could not affect. Negative-control outcomes and exposures serve this role in epidemiology \cite{lipsitch2010}. Our first window acts as a negative-control outcome inside each kit's timeline, and patients who declined texts act as a negative-control exposure. Splitting each kit's follow-up into windows with conditional return probabilities is a discrete-time survival model \cite{singer1993,tutz2016}.
+
+\paragraph{Multilevel models for repeated screening.} Many patients in FIT programs receive a kit every year, so their kits are not independent. Multilevel logistic models with patient random effects handle this clustering, and the median odds ratio expresses the size of between-patient variation on the odds-ratio scale \cite{larsen2005,merlo2006}. Partial pooling also makes subgroup estimates more stable and reduces the multiple-comparison problem that comes with testing many subgroups \cite{gelman2012multiple,gelmanhill2007}.
+
+% =============================================================================
+\section{Methods}
+
+\subsection{Setting and Data}
+
+How do kits move through the clinic, and what do the data record?
+
+The clinic offers FIT kits to patients due for screening, defined as no colonoscopy in the past 10 years and no prior CRC diagnosis. The data cover \textbf{4,302 kits} dispensed to \textbf{2,092 patients} between January 2, 2019 and December 29, 2023: 1,742 kits before reminders began (2019--2021) and 2,560 after (2022--2023). Patients were identified through FIT orders between November 2021 and November 2023, so 2019--2021 kits come from patients who were still with the clinic once reminders began. A kit counts as returned if it came back at any point before the data were pulled. The latest return in the file is June 5, 2024, so every kit had at least 5 months to come back.
+
+\paragraph{Audit and cleaning.} The raw extract has one row per patient, with up to 8 kits spread across wide columns. Our first step was an audit that reshapes the data to one row per kit, corrects date typos, removes same-day duplicate kits, and re-derives race/ethnicity from the source columns. Every check and correction is logged.
+
+\paragraph{Repeated kits.} 55\% of patients received more than 1 kit, and 78\% of kits come from these patients. Most of them return all of their kits or none: among patients with more than 1 kit, 64.8\% returned every kit and 5.9\% returned none. Treating each kit as independent would produce credible intervals that are too narrow.
+
+\paragraph{Cohorts.} Table~\ref{tab:cohort} compares the 2 periods. The 2022--2023 kits came from somewhat younger patients, more of them were first kits, and more patients preferred English. Race/ethnicity, sex, employment and text consent were similar. About 94\% of kits in both periods came from patients who had consented to texts.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+ & 2019--2021 & 2022--2023 \\
+\midrule
+Kits & 1,742 & 2,560 \\
+Patients & 1,024 & 1,944 \\
+Kits returned & 77.6\% & 83.7\% \\
+\midrule
+Age at dispense, mean (SD) & 55.6 (6.6) & 54.2 (8.1) \\
+Female & 58.2\% & 55.9\% \\
+First kit for patient & 58.8\% & 41.7\% \\
+Dispensed Oct--Dec & 28.8\% & 22.3\% \\
+Household size, mean & 2.3 & 2.5 \\
+\midrule
+Hispanic/Latino & 77.5\% & 77.9\% \\
+White & 17.0\% & 15.7\% \\
+Black, Asian, Other, Unknown & 5.5\% & 6.4\% \\
+\midrule
+Prefers Spanish & 79.6\% & 79.0\% \\
+Prefers Polish & 14.7\% & 13.2\% \\
+Prefers English & 1.4\% & 5.3\% \\
+Other or unknown language & 4.3\% & 2.5\% \\
+\midrule
+Employed full-time & 30.4\% & 30.6\% \\
+Unemployed & 28.0\% & 26.6\% \\
+Partnered & 54.8\% & 53.7\% \\
+Consented to texts & 93.9\% & 93.6\% \\
+\bottomrule
+\end{tabular}
+\caption{Kit-level characteristics by period. Percentages are shares of kits. 876 patients have kits in both periods. The 2022--2023 cohort was younger, had more first kits and more English speakers.}
+\label{tab:cohort}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.94\textwidth]{flow-1.png}
+\caption{Flow of kits through the 3 windows, with counts before (Pre) and after (Post) reminders began. Texts only went out during window~2 of 2022--2023 kits (shaded). Window~1 serves as a comparison period within each kit's follow-up, since no kit had received a text by day 14 in either period.}
+\label{fig:flow}
+\end{figure*}
+
+\subsection{Three-Window Design}
+
+How can the reminder effect be separated from everything else that changed in 2022?
+
+A reminder could only influence a kit still out at day 14, and mainly during days 15--90, since texts stopped as soon as the kit came back and stopped for good at day 90. As such, we follow each kit through 3 windows (Fig.~\ref{fig:flow}):
+\begin{itemize}
+  \item \textbf{Window 1 (days 0--14):} was the kit returned by day 14? No kit had received a text yet, before or after 2022.
+  \item \textbf{Window 2 (days 15--90):} for kits still out at day 14, was the kit returned by day 90? This is where the texts were sent.
+  \item \textbf{Window 3 (day 91+):} for kits still out at day 90, was the kit ever returned? Texts had stopped by then.
+\end{itemize}
+
+Our first version split each kit into 2 windows: returned by day 14, and returned at any point after. Once the clinic confirmed that texts stopped at day 90, we split the second window in two so the model matches the actual schedule.
+
+\paragraph{Why the windows help.} Reminders could only act in window~2, while most other changes (staffing, kit type, patient mix) would affect every window. Comparing the post-2022 change in window~2 with the change in window~1 separates the reminder effect from everything else. The first 14 days serve as a negative-control period: they are exposed to every non-reminder change after 2022 and to no texts. The raw data already show this pattern: the share of kits returned by day 14 barely moved (43.9\% $\to$ 43.0\%), while the share of still-out kits returned in days 15--90 rose from 53.7\% to 63.0\%.
+
+\paragraph{Key assumption.} Without reminders, the post-2022 changes would have shifted returns in each window by the same amount on the log-odds scale. This is the parallel-shift assumption of a difference-in-differences design \cite{wing2018}, applied across windows of the same kit.
+
+\subsection{Model Specification}
+
+For kit $i$ from patient $j$, let $p_{1i}$, $p_{2i}$ and $p_{3i}$ be the probabilities of return in windows 1, 2 and 3, each given that the kit was still out when the window began. The probability that the kit is ever returned is
+\begin{equation}
+\begin{aligned}
+P(\text{Returned}_i) &= p_{1i} + (1-p_{1i})\,p_{2i}\\
+&\quad + (1-p_{1i})(1-p_{2i})\,p_{3i}.
+\end{aligned}
+\label{eq:returned}
+\end{equation}
+Let $\eta_i = \mathbf{x}_i^\top\symbf\beta + \beta_{\post}\,\post_i$ be the part of the linear predictor shared by all 3 windows. Then
+\begin{equation}
+\begin{aligned}
+\logit(p_{1i}) &= \alpha_1 + \eta_i + u_{j1}\\
+\logit(p_{2i}) &= \alpha_2 + \eta_i + \beta_{\text{cl}}\,\text{covid}_i + \post_i\, R_i + u_{j2}\\
+\logit(p_{3i}) &= \alpha_3 + \eta_i + \beta_{\text{cl}}\,\text{covid}_i + \post_i\, C_i + u_{j2},
+\end{aligned}
+\label{eq:windows}
+\end{equation}
+where $R_i$ is kit $i$'s reminder effect in window~2 and $C_i$ is its carry-over after day 90:
+\begin{equation}
+\begin{aligned}
+R_i &= \beta_{\text{remind}} + \textstyle\sum_{f} \delta^{(f)}_{f[i]} + \gamma_{\text{age}}\,\text{age}_i\\
+&\quad + \gamma_{\text{fam}}\,\text{fam}_i + \symbf\gamma_{\text{con}}^\top \mathbf{c}_i\\
+C_i &= \beta_{\text{carry}} + \symbf\gamma_{\text{carry,con}}^\top \mathbf{c}_i .
+\end{aligned}
+\label{eq:reminder}
+\end{equation}
+The sum runs over 5 factors $f$ (sex, race/ethnicity, language, employment and relationship status), and $f[i]$ is the group of kit $i$'s patient within factor $f$. The vector $\mathbf{c}_i$ holds indicators for ``declined texts'' and ``consent unknown''. Because $R_i$ and $C_i$ are multiplied by $\post_i$, both are zero for every pre-2022 kit. The hierarchical structure is
+\begin{equation}
+\begin{aligned}
+\delta^{(f)}_k &\sim \text{Normal}(0, \tau), \qquad \textstyle\sum_k \delta^{(f)}_k = 0,\\
+(u_{j1}, u_{j2}) &\sim \text{MVNormal}\big(\mathbf{0},\ \text{diag}(\symbf\sigma_u)\,\symbf\Omega\,\text{diag}(\symbf\sigma_u)\big).
+\end{aligned}
+\label{eq:hier}
+\end{equation}
+
+\paragraph{Time adjustment.} The covariates $\mathbf{x}_i$ include a linear calendar trend, a COVID-period indicator (March 2020--June 2021) and an October--December dispense indicator, so secular trends, COVID recovery and seasonality are not credited to the reminders. $\beta_{\post}$ captures any non-reminder change after 2022 and applies to all 3 windows, so it is identified mainly from window~1 returns. $\beta_{\text{cl}}$ allows the COVID effect on windows 2--3 to differ from its effect on window~1, for example through mail delays.
+
+\paragraph{Patient characteristics.} $\mathbf{x}_i$ also includes age at each kit's dispense date, sex, household size, relationship status, employment, race/ethnicity, preferred language, text consent, and first vs.\ repeat kit. These adjust for the cohort differences in Table~\ref{tab:cohort}.
+
+\paragraph{Patient random effects.} Each patient gets 2 random effects: a tendency to return kits promptly ($u_{j1}$, window~1) and a tendency to return them later ($u_{j2}$, windows 2--3). The 2 are allowed to correlate through $\symbf\Omega$. These random effects account for the correlation between kits from the same patient, including patients who return every kit or none.
+
+\paragraph{Subgroup effects and partial pooling.} The subgroup deviations $\delta^{(f)}$ within each factor sum to 0, so $\beta_{\text{remind}}$ is the average reminder effect across groups for patients who consented to texts, and each $\delta$ is a group's difference from that average. Without the constraint, any amount could be added to $\beta_{\text{remind}}$ and subtracted from every deviation with identical predictions. All deviations share one spread parameter $\tau$, learned from the data. Estimates for small groups are shrunk toward the overall effect unless their data show a clear difference, which matters here because several race/ethnicity and language groups have fewer than 50 patients \cite{gelman2012multiple}. Age and household size moderate the effect linearly through $\gamma_{\text{age}}$ and $\gamma_{\text{fam}}$.
+
+\paragraph{Text-consent placebo check.} Patients who declined texts should show no reminder effect. They get their own unpooled terms $\symbf\gamma_{\text{con}}$ and $\symbf\gamma_{\text{carry,con}}$ in windows 2 and 3, so the data can show a gap between decliners and consenters if one exists \cite{lipsitch2010}. Our first three-window version applied the carry-over term to every post-2022 kit. Under that version, decliners were assigned the consenters' carry-over term and appeared to gain about 3 points from texts they never received, so we gave them their own window~3 term.
+
+\paragraph{Carry-over after day 90.} Window~3 has its own post-2022 term, $\beta_{\text{carry}}$, which captures late responses to the final texts without counting them as active reminder time. We count it as part of the reminder effect, and discuss this choice in Section~\ref{sec:keep}.
+
+\paragraph{Kits without a return date.} 4 returned kits have no recorded return date. They stay in the model through Eq.~\eqref{eq:returned}, which averages over the 3 windows for them.
+
+\subsection{Effects in Percentage Points}
+
+$\beta_{\text{remind}}$ is on the log-odds scale, which is hard to read in a clinic. To put the result in percentage points, we predict each 2022--2023 kit's return probability twice, once as delivered and once with $R_i$ and $C_i$ set to zero, then average the difference across kits \cite{snowden2011}. We call this average the Return Rate Impact. Subgroup effects average the same difference over each subgroup's kits. Multiplying by the clinic's 2022--2023 volume of about 1,280 kits a year gives the number of extra completed screenings.
+
+\subsection{Priors and Computation}
+
+The priors are weakly informative on the log-odds scale \cite{gelman2008prior}. They assign low prior probability to implausible values, such as one covariate multiplying the odds of return by 1,000, and are wide enough that the likelihood dominates the posterior across plausible values (Table~\ref{tab:priors}). The correlation matrix uses an LKJ prior \cite{lewandowski2009}.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.31\columnwidth}>{\raggedright\arraybackslash}p{0.27\columnwidth}>{\raggedright\arraybackslash}p{0.36\columnwidth}@{}}
+\toprule
+Parameter & Prior & Meaning \\
+\midrule
+Window baselines $\alpha$ & Normal(0, 1.5) & Baseline return probabilities from about 5\% to 95\% \\
+Covariate, period, reminder and consent effects & Normal(0, 1) & Odds ratios mostly between 0.14 and 7 \\
+Moderation $\gamma_{\text{age}}, \gamma_{\text{fam}}$ & Normal(0, 0.5) & Modest changes in the reminder effect per unit \\
+Subgroup spread $\tau$ & Half-Normal(0, 0.5) & Subgroup differences small unless the data show otherwise \\
+Patient spread $\symbf\sigma_u$ & Half-Normal(0, 2) & Allows large differences between patients \\
+Patient correlation $\symbf\Omega$ & LKJ(2) & Mildly favors moderate correlations \\
+\bottomrule
+\end{tabular}
+\caption{Priors. All effects are on the log-odds scale.}
+\label{tab:priors}
+\end{table}
+
+We wrote the model in Stan \cite{carpenter2017} and fit it with CmdStan through cmdstanr \cite{cmdstanr} in R 4.4 \cite{rcore2024}, using the No-U-Turn sampler \cite{hoffman2014}. Patient and subgroup effects use non-centered parameterizations \cite{betancourt2015}. We ran 4 chains with 1,000 warmup and 1,500 sampling iterations each (adapt\_delta = 0.9), for 6,000 posterior draws. We report posterior medians with 95\% credible intervals (CrI), and posterior probabilities as P(\,$\cdot$\,).
+
+% =============================================================================
+\section{Results}
+
+\subsection{Reminder Effect}
+
+How much did the reminders raise the return rate?
+
+Among 2022--2023 kits, the reminder program raised the return rate from an estimated 76.5\%, \cri{73.7\%}{79.2\%}, to 83.7\%, \cri{82.5\%}{84.9\%} (Fig.~\ref{fig:headline}). Return Rate Impact = 7.2 points, \cri{4.5}{10.1}, with \Prob{Any Benefit} $>$ 99\% and \Prob{Return Rate Impact $>$ 5\%} = 95\%. At the clinic's volume, that works out to about 93 more completed screening tests each year, \cri{58}{129}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{headline-1.png}
+\caption{Reminder effect on the 2022--2023 return rate. Top: posterior of the Return Rate Impact, almost all of it above 0. Bottom: predicted return rates for the same kits and patients with reminders on (as delivered) and off.}
+\label{fig:headline}
+\end{figure}
+
+On the odds scale, reminders roughly doubled the odds of a return during days 15--90: OR = 2.12, \cri{1.46}{3.21}. Other changes after 2022 had no clear effect, with OR = 1.01, \cri{0.76}{1.34}. Once time trends, COVID and season are in the model, the model attributes the rise in returns to the reminder term.
+
+Returns after day 90, once texts had stopped, also rose: carry-over OR = 2.93, \cri{1.89}{4.60}. Only 991 of 4,302 kits were still out at day 90, but this term may still account for a meaningful share of the 7-point gain.
+
+\subsection{Text-Consent Placebo Check}
+
+Did patients who never received texts improve too?
+
+Patients who declined texts gained almost nothing (Fig.~\ref{fig:placebo}): Return Rate Impact = 0.7 points, \cri{\ms5.0}{6.4}, against 7.6 points, \cri{4.8}{10.4}, for patients who consented. \Prob{Consenter Gain $>$ Decliner Gain} = 99\%. The decliner group is small (117 kits in 2022--2023), so its interval is wide. Still, the gap is in the direction expected if the reminders caused the gain, which is a good sign.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{placebo-1.png}
+\caption{Reminder effect by text consent. Patients who declined texts, and so never received one, show almost no gain. Thick bars are 50\% and thin bars 95\% credible intervals.}
+\label{fig:placebo}
+\end{figure}
+
+\subsection{Reminder Effects by Subgroup}
+
+Did reminders work better for some patients than others?
+
+Every subgroup gained, and every interval overlaps the overall effect (Fig.~\ref{fig:subgroups}; full estimates in Table~\ref{tab:subgroups}).
+\begin{itemize}
+  \item \textbf{Sex.} Women gained 8.2 points, \cri{5.3}{11.3}, and men gained 6.0 points, \cri{3.1}{9.1}. The gap is Women $-$ Men = 2.3 points, \cri{0.1}{4.5}, with \Prob{Women Gain $>$ Men Gain} = 98\%.
+  \item \textbf{Age.} The reminder effect grows per decade of age by $\gamma_{\text{age}}$ = 0.20, \cri{\ms0.01}{0.43}, on the log-odds scale, with \Prob{$\gamma_{\text{age}} > 0$} = 97\%.
+  \item \textbf{Race/ethnicity, employment and relationship.} The differences are small, and the shared spread is small too ($\tau$ = 0.13, \cri{0.02}{0.30}), so these groups stay close to the overall estimate.
+  \item \textbf{Language.} Polish-speaking patients gained 9.6 points and Spanish-speaking patients 6.7. Most of that gap comes from the Polish group's lower baseline return rate, since the same odds ratio produces a bigger percentage-point gain from a lower starting point. Patients whose language had no matching text version gained 10.0 points, so the data do not show that language-matched messages accounted for the effect.
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{subgroups-1.png}
+\caption{Reminder effect by subgroup, in percentage points for 2022--2023 kits. Every subgroup gained, and every interval overlaps the overall effect (shaded band). Partial pooling shrinks estimates for small groups toward the overall estimate.}
+\label{fig:subgroups}
+\end{figure*}
+
+\subsection{Other Predictors of Return}
+
+Which patients return kits, regardless of reminders?
+
+Table~\ref{tab:predictors} lists the predictors with clear effects, adjusted for every other factor and for each patient's own tendency to return. Older and partnered patients were more likely to return kits, and first kits were more likely to come back than repeat kits. Kits dispensed in October--December were less likely to come back, which may reflect holidays and travel, winter mail delays, or year-end outreach that reaches less-engaged patients. The COVID period lowered returns, as expected from national screening data \cite{chen2021}. Race/ethnicity and language groups have wide intervals, because most are small, and none is clearly different from the reference group (Hispanic/Latino, Spanish-speaking).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Predictor & OR & 95\% CrI \\
+\midrule
+Age (per 10 years) & 1.27 & [1.13, 1.43] \\
+Partnered (vs.\ not partnered) & 1.24 & [1.03, 1.51] \\
+First kit (vs.\ repeat kit) & 1.21 & [1.05, 1.39] \\
+Unemployed (vs.\ full-time) & 0.81 & [0.64, 1.02] \\
+COVID period & 0.77 & [0.61, 0.99] \\
+Dispensed Oct--Dec & 0.72 & [0.61, 0.83] \\
+Calendar trend (per year) & 0.94 & [0.85, 1.03] \\
+\bottomrule
+\end{tabular}
+\caption{Odds ratios for return, shared across the 3 windows and adjusted for all other covariates and patient random effects.}
+\label{tab:predictors}
+\end{table}
+
+\subsection{Differences Between Patients}
+
+How much do patients differ beyond their recorded characteristics? A lot.
+
+The median odds ratio (MOR) compares 2 randomly chosen patients with identical characteristics \cite{merlo2006}. For returns after day 14, MOR = 5.1, \cri{4.0}{6.7}, so a typical pair of otherwise identical patients differs about 5-fold in their odds of returning a kit. That is larger than any covariate effect in Table~\ref{tab:predictors}. For prompt returns, MOR = 3.3, \cri{2.8}{3.9}.
+
+A patient's prompt and later tendencies are positively correlated, $\rho$ = 0.61, \cri{0.46}{0.75}. Prompt returners also tend to be eventual returners, though the 2 tendencies are distinct. Random effects for patients with only 1 or 2 kits are shrunk toward 0, and a patient's estimated effect is far from 0 only when they have a consistent record across several kits.
+
+\subsection{Model Checking}
+
+\paragraph{Convergence.} The fit had 0 divergent transitions, a maximum $\widehat{R}$ of 1.005 \cite{vehtari2021}, and a minimum bulk effective sample size of 556 (for $\rho$). E-BFMI ranged from 0.55 to 0.70 across chains. All 4 chains ran in parallel in about 7 minutes. Trace plots are in Appendix~\ref{app:extra}.
+
+\paragraph{Posterior predictive check.} We simulated new datasets from the fitted model and compared them with the observed data \cite{gabry2019}. Every observed statistic falls inside the predicted range (Fig.~\ref{fig:ppc}), including the share of multi-kit patients who returned every kit (64.8\% observed vs.\ 62.5\%--67.7\% predicted) and the share who returned none (5.9\% vs.\ 4.5\%--7.2\%). That all-or-none pattern is the hardest to reproduce without patient effects, so we treat it as the most important row.
+
+\paragraph{Prior predictive check.} We ran the same model with the likelihood switched off \cite{gelman2020workflow}. Before seeing data, the Return Rate Impact is centered on 0, with a 95\% range of $-$10 to $+$16 points, so the prior places substantial probability on negative, zero and positive effects. The posterior is far narrower (Fig.~\ref{fig:priorpost}), so it is determined mainly by the likelihood.
+
+\paragraph{Seasonal term.} We added the October--December term after exploratory analysis showed a sharp drop in returns for kits dispensed in late 2023. Because we chose it after seeing the outcome, we refit the model without it (Table~\ref{tab:sens}). The reminder effect barely moves (7.25 points with the term, 7.37 without). The time terms do shift: without the seasonal term, the calendar trend turns more negative and the non-reminder post-2022 change rises to OR = 1.21, \cri{0.92}{1.56}. As such, we kept the term.
+
+% =============================================================================
+\section{Discussion}
+
+Text reminders raised FIT returns at the clinic by about 7 percentage points, or roughly 93 more completed screenings a year. The gain appears only in the window where texts were sent, it is absent among patients who declined texts, and it remains after adjustment for time trends, COVID, season, patient mix and patient random effects. Two features of this program likely matter for its effect. The texts went only to kits that were still out, so they reached only patients who had not yet returned their kit, and they repeated every 2 weeks until the kit came back.
+
+Our estimate sits between the null TRICCS result for a single reminder \cite{hirst2017} and the much larger gains from multicomponent programs that add navigation or mailed kits \cite{baker2014,huf2021}. The clinic's baseline return rate was already high (about 77\%), which leaves less room to improve than in programs that start near 40\%. The larger gain for women matches the pattern Muller \etal{} reported \cite{muller2017}.
+
+The language results deserve care. The clinic sent texts in English, Spanish and Polish, and a natural hypothesis is that language-matched messages drove the gain. Our data do not support that reading: patients whose preferred language had no matching text version gained as much as anyone. Language-matched texts are still a sensible default, but the size of the effect appears to come from the timing and repetition of the reminders.
+
+\subsection{What to Keep in Mind}
+\label{sec:keep}
+
+The rise in returns after day 90 could be patients acting on the final texts a few days late, or some other post-2022 change that only affected returns after day 90, and these data cannot tell the 2 apart. Since the carry-over is counted in the 7-point gain, the effect of the texts themselves during days 15--90 may be somewhat smaller.
+
+Text delivery was not recorded for individual patients. We assumed that every consenting patient with a kit still out at day 14 received a text every 2 weeks until they returned it or reached day 90. Also, patients were identified through FIT orders between November 2021 and November 2023, so 2019--2021 kits only come from patients who were still with the clinic once reminders began.
+
+Finally, there is no randomized control group. The window comparison and the consent placebo both support a causal reading, but both rest on the key assumption that other post-2022 changes would have shifted every window equally.
+
+% =============================================================================
+\section{Conclusion}
+
+Overall, we are satisfied with this model. It follows the actual reminder schedule, handles repeated kits from the same patient, passes its diagnostics and predictive checks, and the placebo check shows almost no effect among patients who declined texts. For a volunteer-based free clinic, an automated text that repeats until the kit comes back is a low-effort way to complete about 93 more screening tests a year.
+
+If given more time, we would first run a pre-period placebo test with a fake reminder start in 2021, since the main estimate depends on the equal-shift assumption. Next, we would split the reminder effect into its days 15--90 and after-day-90 parts to see how much of the gain comes after the texts stop. Other analyses on our list include refitting with wider and narrower priors, a frequentist cross-check with a generalized linear mixed model of the same structure, restricting to guideline-eligible ages and to patients with kits in both periods, and letting the reminder effect differ between 2022 and 2023 and between first and repeat kits. Beyond this program, we plan to follow patients with positive FIT results through to colonoscopy, since a returned kit only prevents cancer deaths if a positive result is followed up.
+
+% =============================================================================
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+% =============================================================================
+\onecolumn
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Additional Results}
+\label{app:extra}
+
+This appendix provides additional results: the posterior predictive check (Fig.~\ref{fig:ppc}), prior and posterior distributions for key parameters (Fig.~\ref{fig:priorpost}), trace plots (Fig.~\ref{fig:trace}), the seasonal-term sensitivity analysis (Table~\ref{tab:sens}) and the full subgroup estimates (Table~\ref{tab:subgroups}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{ppc-1.png}
+\caption{Posterior predictive check. Blue bars show the range of each statistic across datasets simulated from the fitted model; orange diamonds show the observed value. Every observed statistic falls inside its predicted range, including the all-or-none pattern among patients with more than 1 kit.}
+\label{fig:ppc}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{prior-post-1.png}
+\caption{Prior (dashed) and posterior (blue) for the reminder effect, the non-reminder post-2022 change and the subgroup spread $\tau$, scaled to the same height. Each posterior is far narrower than its prior, so the likelihood dominates the estimates.}
+\label{fig:priorpost}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{trace-1.png}
+\caption{Trace plots for the 4 chains on key parameters. The chains mix well and show no trends.}
+\label{fig:trace}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{With Oct--Dec term (main)} & \multicolumn{2}{c}{Without Oct--Dec term} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Quantity & Estimate & 95\% CrI & Estimate & 95\% CrI \\
+\midrule
+Return Rate Impact (points) & 7.25 & [4.50, 10.09] & 7.37 & [4.64, 10.22] \\
+Return rate, reminders on (\%) & 83.74 & [82.55, 84.86] & 83.75 & [82.61, 84.92] \\
+Return rate, reminders off (\%) & 76.47 & [73.65, 79.20] & 76.41 & [73.52, 79.03] \\
+Reminder OR, days 15--90 & 2.12 & [1.46, 3.21] & 2.14 & [1.46, 3.21] \\
+Carry-over OR, after day 90 & 2.93 & [1.89, 4.60] & 2.94 & [1.89, 4.59] \\
+Other post-2022 change (OR) & 1.01 & [0.76, 1.34] & 1.21 & [0.92, 1.56] \\
+COVID period (OR) & 0.77 & [0.61, 0.99] & 0.82 & [0.65, 1.05] \\
+Calendar trend per year (OR) & 0.94 & [0.85, 1.03] & 0.88 & [0.80, 0.96] \\
+Effect, declined texts (points) & 0.68 & [$-$4.95, 6.43] & 0.67 & [$-$4.97, 6.71] \\
+Effect, consented (points) & 7.56 & [4.82, 10.43] & 7.69 & [4.96, 10.56] \\
+Effect, women $-$ men (points) & 2.26 & [0.07, 4.48] & 2.29 & [0.08, 4.58] \\
+$\gamma_{\text{age}}$ (log-odds per decade) & 0.20 & [$-$0.01, 0.43] & 0.20 & [$-$0.01, 0.42] \\
+Patient SD, later returns & 1.71 & [1.46, 1.99] & 1.70 & [1.45, 1.98] \\
+\bottomrule
+\end{tabular}
+\caption{Seasonal-term sensitivity. Dropping the October--December term leaves the reminder effect almost unchanged; the calendar-trend and post-2022 terms change instead.}
+\label{tab:sens}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\small
+\begin{tabular}{@{}llrr@{\hspace{2.5em}}llrr@{}}
+\toprule
+Factor & Group & Points & 95\% CrI & Factor & Group & Points & 95\% CrI \\
+\midrule
+Sex & Female & 8.2 & [5.3, 11.3] & Language & Spanish & 6.7 & [4.0, 9.5] \\
+ & Male & 6.0 & [3.1, 9.1] & & Polish & 9.6 & [5.9, 13.6] \\
+\cmidrule(r){1-4}
+Race/ethnicity & Hispanic/Latino & 6.7 & [4.0, 9.5] & & English & 8.1 & [4.2, 12.4] \\
+ & White & 9.4 & [5.9, 13.3] & & Other & 10.0 & [5.6, 15.4] \\
+ & Black & 10.2 & [5.1, 17.1] & & Unknown & 2.3 & [0.0, 13.4] \\
+\cmidrule(l){5-8}
+ & Asian & 9.5 & [5.0, 14.8] & Employment & Full-time & 6.7 & [3.8, 9.7] \\
+ & Other & 7.9 & [3.8, 12.7] & & Part-time & 7.8 & [4.6, 11.2] \\
+ & Unknown & 7.4 & [2.6, 12.7] & & Seasonal/Temporary & 7.7 & [4.5, 11.2] \\
+\cmidrule(r){1-4}
+Relationship & Not partnered & 8.3 & [5.3, 11.4] & & Other & 8.5 & [4.8, 12.7] \\
+ & Partnered & 6.4 & [3.7, 9.3] & & Unemployed & 7.3 & [4.4, 10.4] \\
+ & Unknown & 6.8 & [3.0, 12.5] & & Unknown & 6.3 & [3.2, 9.7] \\
+\midrule
+Text consent & Yes & 7.6 & [4.8, 10.4] & Text consent & No & 0.7 & [$-$5.0, 6.4] \\
+\bottomrule
+\end{tabular}
+\caption{Reminder effect by subgroup: posterior median Return Rate Impact in percentage points for 2022--2023 kits. Groups with few patients (e.g., Black, Asian, Unknown language) have wide intervals and are shrunk toward the overall effect of 7.2 points.}
+\label{tab:subgroups}
+\end{table}
+
+\end{document}
